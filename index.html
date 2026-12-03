@@ -724,6 +724,23 @@ body.lp{padding-left:0;padding-right:0}
 .land .btn{padding-left:20px;padding-right:20px}
 .land .actions .btn{padding-left:18px;padding-right:18px}
 .land .pill,.land .dm-bar .pill{border-radius:999px}
+
+/* ===== Ekspor ===== */
+.modal.exm{max-width:520px}
+.exh{display:flex;justify-content:space-between;align-items:center;margin:14px 0 8px;font-size:14px}
+.linkb{border:0;background:none;padding:0;font:inherit;font-size:13px;color:var(--accent);cursor:pointer;font-weight:600}
+.linkb:hover{text-decoration:underline}
+.exg{display:grid;gap:6px;padding:2px}
+#extb{max-height:24vh;overflow:auto}
+.exr{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px 12px;cursor:pointer;background:var(--surface)}
+.exr:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.exr span{display:grid;min-width:0}
+.exr small{color:var(--muted);font-size:12.5px}
+.exr input{accent-color:var(--accent);width:17px;height:17px;flex:none}
+.exr.off{opacity:.5;cursor:not-allowed}
+.exn{margin:10px 0 0;font-size:12.5px;color:var(--muted)}
+.exs{min-height:1.3em;margin:8px 0 0;font-size:13.5px;color:var(--fg)}
+.exs.err{color:#C0341D}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 
@@ -1503,7 +1520,7 @@ function baseView(b){
   var t=b.tables[b.tab]||b.tables[0];
   return '<div class="bhead"><a class="btn ghost sm" href="#beranda">← Beranda</a><button class="tilebtn" data-act="baseicon" data-id="'+b.id+'" aria-label="Ubah ikon dan warna base" title="Ubah ikon dan warna">'+tileHTML(b,'sm')+'</button><input class="bname" id="bname" value="'+esc(b.name)+'" aria-label="Nama base">'+
   '<button class="iconbtn" data-act="star" data-id="'+b.id+'" aria-pressed="'+b.starred+'" aria-label="'+(b.starred?'Hapus bintang':'Beri bintang')+'">'+(b.starred?'★':'☆')+'</button>'+
-  '<button class="btn sm" data-act="analyze">Analisis</button><button class="btn sm" data-act="delbase">Hapus base</button></div>'+
+  '<button class="btn sm" data-act="export">Ekspor</button><button class="btn sm" data-act="analyze">Analisis</button><button class="btn sm" data-act="delbase">Hapus base</button></div>'+
   '<div class="tabs">'+b.tables.map(function(x,i){return '<button class="tab'+(i===b.tab?' on':'')+'" data-act="tab" data-i="'+i+'" title="Klik dua kali untuk mengubah nama">'+esc(x.name)+'</button>'+(i===b.tab?'<button class="tab-ed" data-act="tabren" data-i="'+i+'" aria-label="Ubah nama tabel" title="Ubah nama tabel">✎</button>':'')}).join('')+'<button class="tab add" data-act="addtable">+ Tabel</button></div>'+
   '<div id="btools">'+toolsHTML(b,t)+'</div><div id="bcontent">'+contentHTML(b,t)+'</div>';
 }
@@ -1799,6 +1816,134 @@ function fitGrid(){
 function fitGridSoon(){if(FGQ)return;FGQ=requestAnimationFrame(function(){FGQ=0;fitGrid()})}
 new MutationObserver(fitGridSoon).observe(document.body,{childList:true,subtree:true});
 window.addEventListener('resize',fitGridSoon);
+/* ---------- Ekspor: XLSX, CSV, PDF (tanpa pustaka luar) ---------- */
+var EXF=[['xlsx','XLSX','Excel (.xlsx), satu sheet per tabel'],['csv','CSV','Teks dipisah koma, satu file per tabel'],['pdf','PDF','Dokumen siap cetak, semua tabel dalam satu file']];
+var EXOLD='XLS (format lama) tidak bisa disimpan dari halaman ini. Pakai XLSX, yang dibuka Excel dan Google Sheets seperti biasa.';
+function xFields(t){return t.fields.filter(function(f){return f.type!=='button'})}
+function xval(t,f,r){
+  var raw=r.v[f.id];
+  if(f.type==='check')return {s:raw?'Ya':'Tidak'};
+  if(isNumF(f)){var x=parseFloat(raw);if(isFinite(x))return {n:x}}
+  return {s:String(dv(t,f,r)==null?'':dv(t,f,r))};
+}
+var CRCT=null;
+function crc32(u){if(!CRCT){CRCT=[];for(var n=0;n<256;n++){var c=n;for(var k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;CRCT[n]=c>>>0}}var c2=0xFFFFFFFF;for(var i=0;i<u.length;i++)c2=CRCT[(c2^u[i])&255]^(c2>>>8);return (c2^0xFFFFFFFF)>>>0}
+function u8(s){return new TextEncoder().encode(s)}
+function zipStore(files){
+  var parts=[],cd=[],off=0;
+  function w16(a,v){a.push(v&255,(v>>8)&255)}function w32(a,v){a.push(v&255,(v>>8)&255,(v>>16)&255,(v>>24)&255)}
+  files.forEach(function(f){
+    var nm=u8(f.name),d=f.data,crc=crc32(d),h=[];
+    w32(h,0x04034b50);w16(h,20);w16(h,0x0800);w16(h,0);w16(h,0);w16(h,0x21);w32(h,crc);w32(h,d.length);w32(h,d.length);w16(h,nm.length);w16(h,0);
+    parts.push(new Uint8Array(h),nm,d);
+    var c=[];w32(c,0x02014b50);w16(c,20);w16(c,20);w16(c,0x0800);w16(c,0);w16(c,0);w16(c,0x21);w32(c,crc);w32(c,d.length);w32(c,d.length);w16(c,nm.length);w16(c,0);w16(c,0);w16(c,0);w16(c,0);w32(c,0);w32(c,off);
+    cd.push(new Uint8Array(c),nm);
+    off+=h.length+nm.length+d.length;
+  });
+  var cs=0;cd.forEach(function(p){cs+=p.length});
+  var e=[];w32(e,0x06054b50);w16(e,0);w16(e,0);w16(e,files.length);w16(e,files.length);w32(e,cs);w32(e,off);w16(e,0);
+  var all=parts.concat(cd,[new Uint8Array(e)]),tot=0;all.forEach(function(p){tot+=p.length});
+  var out=new Uint8Array(tot),p2=0;all.forEach(function(p){out.set(p,p2);p2+=p.length});return out;
+}
+function xesc(s){return String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function xcol(i){var s='';i++;while(i>0){var m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s}
+function exData(t){
+  var fs=xFields(t);
+  return {name:t.name,fs:fs,head:fs.map(function(f){return f.name}),rows:t.records.map(function(r){return fs.map(function(f){return xval(t,f,r)})}),cur:fs.map(function(f){return f.type==='currency'||(f.type==='formula'&&f.rp)})};
+}
+function xlsxBuild(tabs){
+  var used={},names=tabs.map(function(d){var n=d.name.replace(/[\[\]:*?\/\\]/g,' ').trim().slice(0,31)||'Tabel',b=n,k=2;while(used[n.toLowerCase()]){var sx=' '+k++;n=b.slice(0,31-sx.length)+sx}used[n.toLowerCase()]=1;return n});
+  var files=[];
+  files.push({name:'[Content_Types].xml',data:u8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+tabs.map(function(d,i){return '<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'}).join('')+'</Types>')});
+  files.push({name:'_rels/.rels',data:u8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>')});
+  files.push({name:'xl/workbook.xml',data:u8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+names.map(function(n,i){return '<sheet name="'+xesc(n)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>'}).join('')+'</sheets></workbook>')});
+  files.push({name:'xl/_rels/workbook.xml.rels',data:u8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+tabs.map(function(d,i){return '<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>'}).join('')+'<Relationship Id="rId'+(tabs.length+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>')});
+  files.push({name:'xl/styles.xml',data:u8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="&quot;Rp&quot;\\ #,##0"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE8EEF8"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>')});
+  tabs.forEach(function(d,i){
+    var wd=d.head.map(function(h,c){var m=String(h).length;d.rows.slice(0,200).forEach(function(r){var v=r[c];var l=v.n!=null?String(v.n).length+4:v.s.length;if(l>m)m=l});return Math.min(60,Math.max(10,m+2))});
+    var x='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+wd.map(function(w,c){return '<col min="'+(c+1)+'" max="'+(c+1)+'" width="'+w+'" customWidth="1"/>'}).join('')+'</cols><sheetData>';
+    x+='<row r="1">'+d.head.map(function(h,c){return '<c r="'+xcol(c)+'1" s="1" t="inlineStr"><is><t xml:space="preserve">'+xesc(h)+'</t></is></c>'}).join('')+'</row>';
+    d.rows.forEach(function(r,ri){x+='<row r="'+(ri+2)+'">'+r.map(function(v,c){var ref=xcol(c)+(ri+2);if(v.n!=null)return '<c r="'+ref+'"'+(d.cur[c]?' s="2"':'')+'><v>'+v.n+'</v></c>';if(v.s==='')return '';return '<c r="'+ref+'" t="inlineStr"><is><t xml:space="preserve">'+xesc(v.s)+'</t></is></c>'}).join('')+'</row>'});
+    x+='</sheetData></worksheet>';
+    files.push({name:'xl/worksheets/sheet'+(i+1)+'.xml',data:u8(x)});
+  });
+  return zipStore(files);
+}
+function csvBuild(d){
+  var q=function(v){var s=v.n!=null?String(v.n):v.s;return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  return '﻿'+[d.head.map(function(h){return q({s:h})}).join(',')].concat(d.rows.map(function(r){return r.map(q).join(',')})).join('\r\n')+'\r\n';
+}
+function pdfBuild(tabs,title){
+  var W=842,H=595,M=36,FS=8,LH=16,pages=[],pg=null,AV=W-2*M;
+  var cw=function(s,b){return String(s).length*FS*(b?0.56:0.5)};
+  var txt=function(s,max){s=String(s==null?'':s).replace(/\s+/g,' ');var m=Math.max(1,Math.floor(max/(FS*0.5)));if(s.length>m)s=s.slice(0,Math.max(1,m-1))+'…';
+    s=s.replace(/…/g,'\x85').replace(/[–]/g,'\x96').replace(/[—]/g,'\x97').replace(/[‘’]/g,"'").replace(/[“”]/g,'"');
+    var o='';for(var i=0;i<s.length;i++){var c=s.charCodeAt(i);o+=(c<256&&c>=32)?s.charAt(i):'?'}return o.replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)')};
+  var f2=function(n){return (Math.round(n*100)/100).toString()};
+  var T=function(x,y,s,sz,bold){pg.push('BT /'+(bold?'F2':'F1')+' '+sz+' Tf '+f2(x)+' '+f2(y)+' Td ('+s+') Tj ET')};
+  var newPage=function(){pg=[];pages.push(pg);return H-M};
+  tabs.forEach(function(d,ti){
+    var n=d.head.length,wd=d.head.map(function(h,c){var m=cw(h,true);d.rows.slice(0,80).forEach(function(r){var v=r[c];var l=cw(v.n!=null?v.n:v.s);if(l>m)m=l});return Math.min(170,Math.max(40,m+10))});
+    var bands=[],cur=[0],sum=wd[0];
+    for(var c=1;c<n;c++){if(sum+wd[c]>AV&&cur.length>1){bands.push(cur);cur=[0];sum=wd[0]}cur.push(c);sum+=wd[c]}
+    bands.push(cur);
+    bands.forEach(function(cols,bi){
+      var y=newPage();
+      T(M,y-12,txt(d.name+(bands.length>1?' (bagian '+(bi+1)+' dari '+bands.length+')':''),AV),14,true);y-=34;
+      var head=function(){pg.push('0.91 0.93 0.97 rg '+f2(M)+' '+f2(y-4)+' '+f2(cols.reduce(function(a,c){return a+wd[c]},0))+' '+LH+' re f 0 g');var x=M;cols.forEach(function(c){T(x+4,y,txt(d.head[c],wd[c]-8),FS,true);x+=wd[c]});y-=LH};
+      head();
+      d.rows.forEach(function(r){
+        if(y<M+LH+10){y=newPage()-6;head()}
+        var x=M,tw=cols.reduce(function(a,c){return a+wd[c]},0);
+        pg.push('0.85 G '+f2(M)+' '+f2(y-4)+' m '+f2(M+tw)+' '+f2(y-4)+' l S');
+        cols.forEach(function(c){var v=r[c],s=v.n!=null?v.n.toLocaleString('id-ID'):v.s,e=txt(s,wd[c]-8);var l=cw(s);T(v.n!=null?Math.max(x+4,x+wd[c]-4-Math.min(l,wd[c]-8)):x+4,y,e,FS,false);x+=wd[c]});
+        y-=LH;
+      });
+      if(!d.rows.length){T(M+4,y,txt('Tabel ini belum punya catatan.',AV),FS,false)}
+    });
+  });
+  var np=pages.length;
+  pages.forEach(function(p,i){var save=pg;pg=p;T(M,18,txt(title,400),7,false);var s='Halaman '+(i+1)+' dari '+np;T(W-M-s.length*3.6,18,txt(s,200),7,false);pg=save});
+  var objs=[];
+  objs[1]='<< /Type /Catalog /Pages 2 0 R >>';
+  var kids=pages.map(function(p,i){return (5+i*2)+' 0 R'}).join(' ');
+  objs[2]='<< /Type /Pages /Kids ['+kids+'] /Count '+np+' >>';
+  objs[3]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+  objs[4]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+  pages.forEach(function(p,i){var st=p.join('\n');objs[5+i*2]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents '+(6+i*2)+' 0 R >>';objs[6+i*2]='<< /Length '+st.length+' >>\nstream\n'+st+'\nendstream'});
+  var out='%PDF-1.4\n',offs=[];
+  for(var k=1;k<objs.length;k++){offs[k]=out.length;out+=k+' 0 obj\n'+objs[k]+'\nendobj\n'}
+  var xr=out.length;out+='xref\n0 '+objs.length+'\n0000000000 65535 f \n';
+  for(var k2=1;k2<objs.length;k2++)out+=('0000000000'+offs[k2]).slice(-10)+' 00000 n \n';
+  out+='trailer\n<< /Size '+objs.length+' /Root 1 0 R >>\nstartxref\n'+xr+'\n%%EOF';
+  var u=new Uint8Array(out.length);for(var q=0;q<out.length;q++)u[q]=out.charCodeAt(q)&255;return u;
+}
+function exportModal(){
+  var b=curBase();if(!b)return;
+  var tb=b.tables.map(function(t,i){return '<label class="exr"><input type="checkbox" name="etb" value="'+i+'"'+(i===b.tab?' checked':'')+'><span><b>'+esc(t.name)+'</b><small>'+t.records.length+' catatan, '+xFields(t).length+' kolom</small></span></label>'}).join('');
+  var fm=EXF.map(function(f,i){return '<label class="exr"><input type="radio" name="efmt" value="'+f[0]+'"'+(i===0?' checked':'')+'><span><b>'+f[1]+'</b><small>'+f[2]+'</small></span></label>'}).join('')+'<label class="exr off"><input type="radio" name="efmt" value="xls" disabled><span><b>XLS</b><small>Tidak tersedia di halaman ini</small></span></label>';
+  modal('<h2>Ekspor data</h2><p class="hint">Pilih tabel dan format file. Semua catatan dan kolom tabel yang dipilih ikut diekspor.</p><div class="exh"><b>Tabel</b><span><button type="button" class="linkb" data-act="exall" data-v="1">Pilih semua</button> <button type="button" class="linkb" data-act="exall" data-v="0">Kosongkan</button></span></div><div class="exg" id="extb">'+tb+'</div><div class="exh"><b>Format</b></div><div class="exg" id="exfm">'+fm+'</div><p class="exn">'+esc(EXOLD)+'</p><p class="exs" id="exstat" role="status"></p><div class="mactions"><button type="button" class="btn" data-act="closemodal">Batal</button><button type="button" class="btn primary" data-act="doexport">Ekspor</button></div>','exm');
+}
+function exStat(m,err){var e=document.getElementById('exstat');if(e){e.textContent=m;e.className='exs'+(err?' err':'')}}
+function safeName(s){return String(s||'worktoday').replace(/[\\\/:*?"<>|\u0000-\u001f]/g,' ').replace(/\s+/g,' ').trim().slice(0,80)||'worktoday'}
+async function exportRun(){
+  var b=curBase();if(!b)return;
+  var idx=[].map.call(document.querySelectorAll('#extb input:checked'),function(i){return +i.value});
+  if(!idx.length){exStat('Pilih minimal satu tabel.',true);return}
+  var fmt=(document.querySelector('#exfm input:checked')||{}).value||'xlsx';
+  var dl=null;try{dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null}catch(e){dl=null}
+  if(!dl){exStat('Unduhan hanya tersedia saat halaman ini dibuka di claude.ai. Buka artifact di claude.ai lalu coba lagi.',true);return}
+  var tabs=idx.map(function(i){return exData(b.tables[i])}),base=safeName(b.name),name,data;
+  try{
+    if(fmt==='xlsx'){data=xlsxBuild(tabs);name=base+'.xlsx'}
+    else if(fmt==='pdf'){data=pdfBuild(tabs,'Worktoday - '+b.name);name=base+'.pdf'}
+    else if(tabs.length===1){data=u8(csvBuild(tabs[0]));name=safeName(tabs[0].name===b.name?base:base+' - '+tabs[0].name)+'.csv'}
+    else{data=zipStore(tabs.map(function(d){return {name:safeName(d.name)+'.csv',data:u8(csvBuild(d))}}));name=base+' (CSV).zip'}
+  }catch(e){exStat('Gagal membuat file: '+(e&&e.message||e),true);return}
+  exStat('Menyiapkan '+name+'...');
+  try{await dl.save({filename:name,data:data});exStat('Selesai. File '+name+' sudah disimpan.')}
+  catch(e){var c=e&&e.code;exStat(c==='declined'?'Penyimpanan dibatalkan.':c==='host_unavailable'?'Aplikasi ini tidak bisa menyimpan file. Buka artifact di browser atau komputer.':'Tidak bisa menyimpan file ('+(c||'error')+').',true)}
+}
 function contentHTML(b,t){return b.view==='kanban'?kanbanHTML(t):gridHTML(t)}
 function drawContent(){var b=curBase();if(!b)return;var t=b.tables[b.tab],g=$('.gridwrap'),sl=g?g.scrollLeft:0,sp=g?g.scrollTop:0;$('#bcontent').innerHTML=contentHTML(b,t);g=$('.gridwrap');if(g){g.scrollLeft=sl;g.scrollTop=sp}if(DR)drawDrawer()}
 function drawTools(){var b=curBase();if(!b)return;var t=b.tables[b.tab];$('#btools').innerHTML=toolsHTML(b,t)}
@@ -2759,6 +2904,9 @@ document.addEventListener('click',function(e){
       break;
     case 'delrow':
       if(b){var t3=b.tables[b.tab];t3.records=t3.records.filter(function(x){return x.id!==a.dataset.r});save();drawContent()}break;
+    case 'export':exportModal();break;
+    case 'exall':[].forEach.call(document.querySelectorAll('#extb input'),function(i){i.checked=a.dataset.v==='1'});break;
+    case 'doexport':exportRun();break;
     case 'delbase':
       if(b)modal('<h2>Hapus base?</h2><p class="muted">“'+esc(b.name)+'” dan seluruh isinya akan dihapus. Tindakan ini tidak dapat dibatalkan.</p><div class="mactions"><button class="btn" data-act="closemodal">Batal</button><button class="btn primary" data-act="confirmdel">Hapus</button></div>');break;
     case 'confirmdel':
