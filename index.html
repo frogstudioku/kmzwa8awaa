@@ -691,6 +691,7 @@ body.lp{padding-left:0;padding-right:0}
 .grid th.addcol{padding:0;width:120px;min-width:120px;text-align:center}
 .grid th.addcol button{display:grid;place-items:center;width:100%;height:36px;border:0;background:transparent;color:var(--muted);font-size:24px;font-weight:300;line-height:1;cursor:pointer}
 .grid th.addcol button:hover{background:var(--accent-soft);color:var(--accent)}
+.grid tr.addtr td,.grid tr.grp td,.grid tr.emptyr td{border-right:0}
 .grid td.endc{border:0;background:transparent!important;box-shadow:none}
 .grid tr.sel td.endc,.grid tr.cur td.endc{background:transparent!important;box-shadow:none}
 /* semua judul bagian di halaman depan: ukuran sama, tebal */
@@ -715,6 +716,14 @@ body.lp{padding-left:0;padding-right:0}
 .kdot.set{background:var(--kc)}
 .kdot:hover{transform:scale(1.15)}
 .cgb.on{outline:3px solid var(--fg);outline-offset:2px}
+
+/* garis ujung tabel + tombol bulat halaman depan */
+.grid tr.addtr td,.grid tr.grp td,.grid tr.emptyr td{border-right:0}
+.grid td.endc,.grid th.addcol:last-child{border-right:0}
+.land .btn,.land button.btn,.land .dm-add{border-radius:999px}
+.land .btn{padding-left:20px;padding-right:20px}
+.land .actions .btn{padding-left:18px;padding-right:18px}
+.land .pill,.land .dm-bar .pill{border-radius:999px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 
